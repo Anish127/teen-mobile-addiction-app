@@ -1,0 +1,46 @@
+from fastapi import FastAPI
+from pydantic import BaseModel
+import joblib
+import pandas as pd
+
+# Load models once when the app starts
+models = {
+    "kmeans_usage": joblib.load("models/phone_usage_kmeans_pipeline.pkl"),
+    "sleep_predictor": joblib.load("models/sleep_predict_rf.pkl"),
+    "app_classifier": joblib.load("models/app_usage_classifier.pkl")
+}
+
+# Define input schemas
+class UsageData(BaseModel):
+    Daily_Usage_Hours: float
+    Apps_Used_Daily: float
+    Weekend_Usage_Hours: float
+    Time_on_Gaming: float
+    Time_on_Education: float
+    Sleep_Hours: float
+
+class AppUsageData(BaseModel):
+    Time_on_Gaming: float
+    Time_on_Education: float
+    Weekend_Usage_Hours: float
+
+# Initialize FastAPI app
+app = FastAPI(title="Multi-Model ML API")
+
+@app.post("/predict-cluster")
+def predict_cluster(data: UsageData):
+    df_input = pd.DataFrame([data.dict()])
+    cluster = models["kmeans_usage"].predict(df_input)[0]
+    return {"cluster": int(cluster)}
+
+@app.post("/predict-sleep")
+def predict_sleep(data: UsageData):
+    df_input = pd.DataFrame([data.dict()])
+    prediction = models["sleep_predictor"].predict(df_input)[0]
+    return {"predicted_sleep_hours": float(prediction)}
+
+@app.post("/classify-app-usage")
+def classify_app_usage(data: AppUsageData):
+    df_input = pd.DataFrame([data.dict()])
+    prediction = models["app_classifier"].predict(df_input)[0]
+    return {"usage_category": str(prediction)}
